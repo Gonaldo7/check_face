@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能犯困检测系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: white;
+        }
+        
+        h1 {
+            font-size: 32px;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        .main-container {
+            display: flex;
+            gap: 30px;
+            max-width: 1200px;
+            width: 100%;
+        }
+        
+        .video-section {
+            flex: 1;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .video-container {
+            position: relative;
+            width: 640px;
+            height: 480px;
+            border-radius: 10px;
+            overflow: hidden;
+            background-color: #000;
+            margin-bottom: 15px;
+        }
+        
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .status-panel {
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .status-item:last-child {
+            border-bottom: none;
+        }
+        
+        .status-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .status-value {
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .alert-status {
+            color: #4ade80;
+            font-size: 18px;
+        }
+        
+        .alert-status.drowsy {
+            color: #fbbf24;
+            animation: pulse 1s infinite;
+        }
+        
+        .alert-status.danger {
+            color: #ef4444;
+            animation: pulse 0.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+        
+        .control-panel {
+            width: 300px;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .control-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .control-group {
+            margin-bottom: 25px;
+        }
+        
+        .control-label {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 8px;
+            opacity: 0.9;
+        }
+        
+        .control-input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 5px;
+            border: none;
+            background-color: rgba(255, 255, 255, 0.2);
+            color: white;
+            font-size: 14px;
+        }
+        
+        .control-input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+        }
+        
+        .btn-primary {
+            background-color: #4ade80;
+            color: #000;
+        }
+        
+        .btn-primary:hover {
+            background-color: #22c55e;
+            transform: translateY(-2px);
+        }
+        
+        .btn-secondary {
+            background-color: #ef4444;
+            color: #fff;
+        }
+        
+        .btn-secondary:hover {
+            background-color: #dc2626;
+            transform: translateY(-2px);
+        }
+        
+        .btn-test {
+            background-color: #3b82f6;
+            color: #fff;
+        }
+        
+        .btn-test:hover {
+            background-color: #2563eb;
+            transform: translateY(-2px);
+        }
+        
+        .eye-indicator {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin-top: 20px;
+        }
+        
+        .eye-box {
+            text-align: center;
+        }
+        
+        .eye-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        .eye-label {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        
+        .history-log {
+            background-color: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        
+        .log-title {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .log-entry {
+            font-size: 12px;
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            opacity: 0.8;
+        }
+        
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+        
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #fff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            font-size: 18px;
+        }
+        
+        .alert-modal {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(239, 68, 68, 0.95);
+            padding: 30px 50px;
+            border-radius: 15px;
+            text-align: center;
+            z-index: 10000;
+            display: none;
+            animation: alertPulse 0.5s ease-in-out;
+        }
+        
+        @keyframes alertPulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -50%) scale(1.1); }
+        }
+        
+        .alert-modal h2 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .alert-modal p {
+            font-size: 16px;
+            opacity: 0.9;
+        }
+    </style>
+</head>
+<body>
+    <h1>👁️ 智能犯困检测系统</h1>
+    
+    <div class="main-container">
+        <div class="video-section">
+            <div class="video-container">
+                <video id="video" autoplay muted playsinline></video>
+                <canvas id="overlay"></canvas>
+            </div>
+            
+            <div class="status-panel">
+                <div class="status-item">
+                    <span class="status-label">系统状态：</span>
+                    <span class="status-value alert-status" id="systemStatus">⏸️ 未启动</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">眼睛状态：</span>
+                    <span class="status-value" id="eyeStatus">🔍 等待检测</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">左眼开合度：</span>
+                    <span class="status-value" id="leftEyeRatio">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">右眼开合度：</span>
+                    <span class="status-value" id="rightEyeRatio">--</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">连续闭眼时间：</span>
+                    <span class="status-value" id="closedEyeTime">0秒</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">检测次数：</span>
+                    <span class="status-value" id="detectionCount">0</span>
+                </div>
+            </div>
+            
+            <div class="eye-indicator">
+                <div class="eye-box">
+                    <div class="eye-icon" id="leftEyeIcon">👁️</div>
+                    <div class="eye-label">左眼</div>
+                </div>
+                <div class="eye-box">
+                    <div class="eye-icon" id="rightEyeIcon">👁️</div>
+                    <div class="eye-label">右眼</div>
+                </div>
+            </div>
+            
+            <div class="history-log">
+                <div class="log-title">📋 检测日志</div>
+                <div id="logContainer"></div>
+            </div>
+        </div>
+        
+        <div class="control-panel">
+            <div class="control-title">⚙️ 控制面板</div>
+            
+            <button class="btn btn-primary" id="startBtn" onclick="startDetection()">▶️ 开始检测</button>
+            <button class="btn btn-secondary" id="stopBtn" onclick="stopDetection()" disabled>⏹️ 停止检测</button>
+            <button class="btn btn-test" onclick="testAlert()">🔊 测试语音提醒</button>
+            
+            <div class="control-group">
+                <label class="control-label">犯困阈值（眼睛闭合比例）:</label>
+                <input type="range" class="control-input" id="drowsyThreshold" min="0.15" max="0.35" step="0.01" value="0.25">
+                <div style="text-align: center; margin-top: 5px; font-size: 12px;" id="thresholdValue">0.25</div>
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">触发提醒的闭眼时间（秒）:</label>
+                <input type="number" class="control-input" id="alertTimeThreshold" min="1" max="10" step="0.5" value="3">
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">提醒间隔（秒）:</label>
+                <input type="number" class="control-input" id="alertInterval" min="5" max="60" step="1" value="10">
+            </div>
+            
+            <div class="control-group">
+                <label class="control-label">提醒音量 (0-1):</label>
+                <input type="range" class="control-input" id="volumeControl" min="0" max="1" step="0.1" value="0.8">
+                <div style="text-align: center; margin-top: 5px; font-size: 12px;" id="volumeValue">0.8</div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-spinner"></div>
+        <div class="loading-text">正在加载AI模型，请稍候...</div>
+    </div>
+    
+    <div class="alert-modal" id="alertModal">
+        <h2>⚠️ 犯困警告！</h2>
+        <p id="alertMessage">请保持清醒！</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script>
+        let video = document.getElementById('video');
+        let canvas = document.getElementById('overlay');
+        let ctx = canvas.getContext('2d');
+        
+        let isDetecting = false;
+        let detectionInterval = null;
+        let closedEyeStartTime = null;
+        let lastAlertTime = 0;
+        let detectionCount = 0;
+        
+        const drowsyThresholdInput = document.getElementById('drowsyThreshold');
+        const alertTimeThresholdInput = document.getElementById('alertTimeThreshold');
+        const alertIntervalInput = document.getElementById('alertInterval');
+        const volumeControlInput = document.getElementById('volumeControl');
+        
+        drowsyThresholdInput.addEventListener('input', function() {
+            document.getElementById('thresholdValue').textContent = this.value;
+        });
+        
+        volumeControlInput.addEventListener('input', function() {
+            document.getElementById('volumeValue').textContent = this.value;
+        });
+
+        async function loadModels() {
+            const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
+            
+            try {
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODEL_URL)
+                ]);
+                
+                console.log('模型加载完成');
+                document.getElementById('loadingOverlay').style.display = 'none';
+                return true;
+            } catch (error) {
+                console.error('模型加载失败:', error);
+                document.getElementById('loadingOverlay').querySelector('.loading-text').textContent = 
+                    '模型加载失败！请检查网络连接后刷新页面。';
+                return false;
+            }
+        }
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 640 },
+                        height: { ideal: 480 },
+                        facingMode: 'user'
+                    },
+                    audio: false
+                });
+                
+                video.srcObject = stream;
+                
+                return new Promise((resolve) => {
+                    video.onloadedmetadata = () => {
+                        canvas.width = video.videoWidth;
+                        canvas.height = video.videoHeight;
+                        resolve(true);
+                    };
+                });
+            } catch (error) {
+                console.error('摄像头启动失败:', error);
+                addLog('❌ 摄像头启动失败: ' + error.message);
+                alert('无法访问摄像头，请确保已授权摄像头权限！');
+                return false;
+            }
+        }
+
+        async function startDetection() {
+            if (!await startCamera()) return;
+            
+            isDetecting = true;
+            detectionCount = 0;
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('systemStatus').textContent = '✅ 运行中';
+            document.getElementById('systemStatus').className = 'status-value alert-status';
+            
+            addLog('✅ 开始检测...');
+            
+            detectionInterval = setInterval(detectDrowsiness, 100);
+        }
+
+        function stopDetection() {
+            isDetecting = false;
+            
+            if (detectionInterval) {
+                clearInterval(detectionInterval);
+                detectionInterval = null;
+            }
+            
+            if (video.srcObject) {
+                video.srcObject.getTracks().forEach(track => track.stop());
+                video.srcObject = null;
+            }
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('systemStatus').textContent = '⏸️ 已停止';
+            document.getElementById('systemStatus').className = 'status-value alert-status';
+            document.getElementById('eyeStatus').textContent = '🔍 等待检测';
+            document.getElementById('leftEyeRatio').textContent = '--';
+            document.getElementById('rightEyeRatio').textContent = '--';
+            document.getElementById('closedEyeTime').textContent = '0秒';
+            
+            closedEyeStartTime = null;
+            
+            addLog('⏹️ 停止检测');
+        }
+
+        async function detectDrowsiness() {
+            if (!isDetecting || video.readyState !== 4) return;
+            
+            const detections = await faceapi.detectAllFaces(
+                video, 
+                new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 })
+            ).withFaceLandmarks(true);
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            if (detections.length === 0) {
+                document.getElementById('eyeStatus').textContent = '😶 未检测到人脸';
+                resetEyeState();
+                return;
+            }
+            
+            detectionCount++;
+            document.getElementById('detectionCount').textContent = detectionCount;
+            
+            const detection = detections[0];
+            const landmarks = detection.landmarks;
+            
+            drawLandmarks(landmarks);
+            
+            const leftEyeEAR = calculateEAR(landmarks.getLeftEye());
+            const rightEyeEAR = calculateEAR(landmarks.getRightEye());
+            const avgEAR = (leftEyeEAR + rightEyeEAR) / 2;
+            
+            const threshold = parseFloat(drowsyThresholdInput.value);
+            
+            document.getElementById('leftEyeRatio').textContent = leftEyeEAR.toFixed(3);
+            document.getElementById('rightEyeRatio').textContent = rightEyeEAR.toFixed(3);
+            
+            updateEyeIcons(leftEyeEAR, rightEyeEAR, threshold);
+            
+            if (avgEAR < threshold) {
+                handleClosedEyes(avgEAR, threshold);
+            } else {
+                handleOpenEyes();
+            }
+        }
+
+        function calculateEAR(eyePoints) {
+            const p1 = eyePoints[1];
+            const p2 = eyePoints[5];
+            const p3 = eyePoints[2];
+            const p4 = eyePoints[4];
+            const p5 = eyePoints[0];
+            const p6 = eyePoints[6];
+            
+            const vertical1 = Math.sqrt(Math.pow(p2.x - p6.x, 2) + Math.pow(p2.y - p6.y, 2));
+            const vertical2 = Math.sqrt(Math.pow(p3.x - p5.x, 2) + Math.pow(p3.y - p5.y, 2));
+            const horizontal = Math.sqrt(Math.pow(p1.x - p4.x, 2) + Math.pow(p1.y - p4.y, 2));
+            
+            if (horizontal === 0) return 0;
+            
+            return (vertical1 + vertical2) / (2 * horizontal);
+        }
+
+        function drawLandmarks(landmarks) {
+            const positions = landmarks.positions;
+            
+            ctx.strokeStyle = '#00ff00';
+            ctx.lineWidth = 2;
+            
+            const leftEyeIndices = [36, 37, 38, 39, 40, 41];
+            const rightEyeIndices = [42, 43, 44, 45, 46, 47];
+            
+            drawEyeContour(leftEyeIndices.map(i => positions[i]));
+            drawEyeContour(rightEyeIndices.map(i => positions[i]));
+        }
+
+        function drawEyeContour(points) {
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i].x, points[i].y);
+            }
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        function updateEyeIcons(leftEAR, rightEAR, threshold) {
+            const leftIcon = document.getElementById('leftEyeIcon');
+            const rightIcon = document.getElementById('rightEyeIcon');
+            
+            leftIcon.textContent = leftEAR < threshold ? '😴' : '👁️';
+            rightIcon.textContent = rightEAR < threshold ? '😴' : '👁️';
+        }
+
+        function handleClosedEyes(avgEAR, threshold) {
+            const now = Date.now();
+            
+            if (closedEyeStartTime === null) {
+                closedEyeStartTime = now;
+            }
+            
+            const closedDuration = ((now - closedEyeStartTime) / 1000).toFixed(1);
+            document.getElementById('closedEyeTime').textContent = closedDuration + '秒';
+            
+            const severity = avgEAR < threshold * 0.7 ? 'danger' : 'drowsy';
+            document.getElementById('eyeStatus').innerHTML = `<span class="alert-status ${severity}">😴 检测到闭眼</span>`;
+            
+            const alertTimeThreshold = parseFloat(alertTimeThresholdInput.value) * 1000;
+            const intervalMs = parseInt(alertIntervalInput.value) * 1000;
+            
+            if (now - closedEyeStartTime >= alertTimeThreshold && 
+                (now - lastAlertTime >= intervalMs || lastAlertTime === 0)) {
+                triggerDrowsyAlert(closedDuration);
+                lastAlertTime = now;
+            }
+        }
+
+        function handleOpenEyes() {
+            if (closedEyeStartTime !== null) {
+                const duration = ((Date.now() - closedEyeStartTime) / 1000).toFixed(1);
+                if (parseFloat(duration) > 1) {
+                    addLog(`💤 闭眼时长: ${duration}秒`);
+                }
+                closedEyeStartTime = null;
+            }
+            
+            document.getElementById('closedEyeTime').textContent = '0秒';
+            document.getElementById('eyeStatus').textContent = '👀 眼睛睁开';
+        }
+
+        function resetEyeState() {
+            closedEyeStartTime = null;
+            document.getElementById('closedEyeTime').textContent = '0秒';
+        }
+
+        function triggerDrowsyAlert(duration) {
+            const volume = parseFloat(volumeControlInput.value);
+            const messages = [
+                "请注意！你看起来很困倦！",
+                "醒醒！别打瞌睡了！",
+                "保持清醒！注意安全！",
+                "检测到你可能犯困了！",
+                "请休息一下或活动一下！"
+            ];
+            
+            const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+            
+            speak(randomMessage, volume);
+            
+            showModal(duration, randomMessage);
+            
+            addLog(`⚠️ 触发提醒! 闭眼${duration}秒`);
+        }
+
+        function speak(text, volume) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-CN';
+                utterance.rate = 1.0;
+                utterance.pitch = 1.0;
+                utterance.volume = volume;
+                
+                const voices = window.speechSynthesis.getVoices();
+                const chineseVoice = voices.find(voice => voice.lang.includes('zh'));
+                if (chineseVoice) {
+                    utterance.voice = chineseVoice;
+                }
+                
+                window.speechSynthesis.speak(utterance);
+            } else {
+                console.warn('浏览器不支持语音合成');
+            }
+        }
+
+        function showModal(duration, message) {
+            const modal = document.getElementById('alertModal');
+            document.getElementById('alertMessage').textContent = `闭眼时间: ${duration}秒\n${message}`;
+            modal.style.display = 'block';
+            
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 3000);
+        }
+
+        function testAlert() {
+            const volume = parseFloat(volumeControlInput.value);
+            speak("测试语音提醒功能正常！", volume);
+            addLog("🔊 测试语音提醒");
+        }
+
+        function addLog(message) {
+            const logContainer = document.getElementById('logContainer');
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = `[${timestamp}] ${message}`;
+            logContainer.insertBefore(entry, logContainer.firstChild);
+            
+            while (logContainer.children.length > 20) {
+                logContainer.removeChild(logContainer.lastChild);
+            }
+        }
+
+        window.addEventListener('load', () => {
+            if ('speechSynthesis' in window) {
+                speechSynthesis.getVoices();
+            }
+            loadModels();
+        });
+
+        window.addEventListener('beforeunload', () => {
+            stopDetection();
+        });
+    </script>
+</body>
+</html>
